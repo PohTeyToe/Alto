@@ -218,11 +218,12 @@ const numberEnd = String.raw`(?:${rangeEnd}|[.,:/\u2044'’]${digit}+|[\u00a0\u2
 const plain = `${firstDigits}${numberEnd}`;
 const currencyPrefix = String.raw`(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}${space}?[+−-]?`;
 const currencySuffix = String.raw`${space}?\p{Sc}(?!\d)`;
-// An ordinary space can separate two numbers. Only a currency symbol makes “1 200” one price.
+// Ordinary spaces group thousands only with a currency symbol. Nonbreaking spaces also group plain numbers.
 const groups = String.raw`\d{1,3}(?:${space}(?!${areaCode})\d{3})+${groupEnd}`;
 const grouped = numberStart + groups;
-// “1 200–1 500”, and “800–1 200”, where the 1 alone would be less than the 800. In “€5–10 200” the 200 may be another number.
-const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?${rangeDash}(?:${groups}|\d+)|\d{3}${rangeDash}(?!\d{3})${groups})`;
+// In “99–1 200 €” the 1 alone has fewer digits than the first price. In “€5–10 200” the 200 may be another number.
+const longerStart = String.raw`(?:\d{2}${rangeDash}(?!\d{2})|\d{3}${rangeDash}(?!\d{3})|\d{4,}${rangeDash})`;
+const range = String.raw`${numberStart}(?:${groups}(?:[.,]\d+)?${rangeDash}(?:${groups}|\d+)|${longerStart}${groups})`;
 const priceEnd = String.raw`(?:[.,]\d+)?${numberSuffix}${currencySuffix}`;
 // In “€100 200€” the last group has its own currency. In “€1 200 € 3 400” the next symbol starts a price.
 const prefixed = String.raw`${currencyPrefix}(?:${range}|${grouped}(?!${priceEnd}(?!${space}\d))|${firstDigits})${numberEnd}`;
@@ -233,7 +234,7 @@ const amount = String.raw`${amountSign}(?:${prefixed}|${plain})(?:${space}?[%‰
 const amounts = new RegExp(String.raw`(?:${price}|${amount})(?![\ufe0f\u20e3])`, "gu");
 // Whichever begins first: “€1 000 000” is no phone number from its second group on.
 const phoneOrAmount = new RegExp(`(?<phone>${phone})|${amounts.source}`, "gu");
-// A signed amount with cents can group thousands with dots or nonbreaking spaces (“+1.234.567,89”, “+1 234 567,50”).
+// Cents distinguish “+1.234.567,89” and “+1 234 567,50” (with U+202F or U+00A0) from phone numbers.
 const withCents = /^\+(?:[\d.]+[.,]|\d{1,3}(?:[\u00a0\u202f]\d{3})+,)\d{1,2}$/;
 const centsAfter = new RegExp(String.raw`^,\d{1,2}(?![.,:${spaceChars}]?\d)`);
 const offset = String.raw`(?:[Zz]|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)`;
