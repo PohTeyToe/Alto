@@ -1487,30 +1487,39 @@ class Sum {
     this.#sum = next;
   }
 
-  value(count = 1) {
+  /** Discount the subtotal and its rounding errors by one period, without raising the rate to a large power. */
+  discount(by: number) {
+    if (by === 1) return;
+    const next = this.#sum * by;
+    if (Math.abs(this.#sum) < 2 ** -1022 || Math.abs(next) < 2 ** -1022) {
+      // Apply the discount in the original units when scaling would round away a tiny payment.
+      const amount = (this.#sum * SUM_SCALE + this.#correction) * by;
+      this.#sum = this.#correction = 0;
+      this.add(amount);
+    } else {
+      this.#sum = next;
+      this.#correction *= by;
+    }
+    this.#rest *= by;
+  }
+
+  value(divisor = 1) {
     const total = this.#sum * SUM_SCALE + this.#correction;
-    if (Number.isFinite(total)) return (total + this.#rest) / count;
-    // The total may overflow even though the average fits. Divide before putting the scale back.
-    return (this.#sum / count + this.#correction / count / SUM_SCALE) * SUM_SCALE;
+    if (Number.isFinite(total)) return (total + this.#rest) / divisor;
+    // The total may overflow even though the result fits. Divide before putting the scale back.
+    return (this.#sum / divisor + this.#correction / divisor / SUM_SCALE) * SUM_SCALE;
   }
 }
 
-/** The value of the payments starting now, its slope for IRR, and the scale still to put back for NPV. */
-function worth(payments: number[], rate: number, npvScale?: number): [number, number, number] {
+/** The value of payments starting now and its slope for IRR. */
+function worth(payments: number[], rate: number): [number, number] {
   const x = 1 / (1 + rate);
-  let [sum, slope, scale] = [0, 0, 1];
+  let [sum, slope] = [0, 0];
   for (let i = payments.length - 1; i >= 0; i--) {
-    if (npvScale === undefined) slope = slope * x + sum;
-    const payment = payments[i]!;
-    const next = sum * x + payment / scale;
-    // A subtotal can overflow before payments cancel. Scaling the whole series can round a tiny payment to zero.
-    if (npvScale && scale === 1 && !Number.isFinite(next)) {
-      scale = npvScale;
-      sum = (sum / scale) * x + payment / scale;
-    } else sum = next;
-    if (scale > 1 && Number.isFinite(sum * scale)) [sum, scale] = [sum * scale, 1];
+    slope = slope * x + sum;
+    sum = sum * x + payments[i]!;
   }
-  return [sum, -slope * x * x, scale];
+  return [sum, -slope * x * x];
 }
 
 /** Whether `payments` really are worth nothing at `rate`: what is left of them is only the rounding of their sum (`left`, as a part of it). */
@@ -1870,14 +1879,14 @@ function call(name: string, args: Node[], run: Run): Value {
       if (payments instanceof SheetError) return payments;
       if (!payments.length) return new SheetError("#VALUE!", "NPV has no payments to add up: its cells are empty, or text.");
       if (rate === -1) return new SheetError("#DIV/0!", "NPV at a rate of -100% divides by zero.");
-      if (rate === 0) {
-        const sum = new Sum();
-        for (const payment of payments) sum.add(payment);
-        return sum.value();
+      const sum = new Sum();
+      const by = 1 / (1 + rate);
+      for (let i = payments.length - 1; i >= 0; i--) {
+        sum.discount(by);
+        sum.add(payments[i]!);
       }
-      // The first payment is a period from now. Leave room for all the payments with one power of two.
-      const [sum, , scale] = worth(payments, rate, 2 ** Math.ceil(Math.log2(payments.length)));
-      return (sum / (1 + rate)) * scale;
+      // The first payment is one period from now.
+      return sum.value(1 + rate);
     }
     case "IRR": {
       const payments = numbers(args.slice(0, 1), run, true);
