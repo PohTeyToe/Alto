@@ -80,6 +80,10 @@ block's words are inline Markdown (`shared/doc.ts` says how).
   padding around each cell before restoring those characters. Markdown and
   HTML exports write each line break in a cell (CR, CRLF or LF) as `<br>`.
   A literal `<br>` stays text.
+- **Plain-text tables.** In a `.txt` download, tabs separate cells and spaces
+  stay as written. Pages quotes cells that contain a tab, line break or double
+  quote. For example, `"Yes"` becomes `"""Yes"""`. Pages writes a row with
+  just one empty cell as `""` so Sheets keeps it even at the end of the table.
 - **HTML grids.** In Markdown, adjacent `html grid` fences form columns in one
   row. One blank line starts a new row. Two or more start a new grid.
   If the name after `html grid` exceeds 80 UTF-16 code units,

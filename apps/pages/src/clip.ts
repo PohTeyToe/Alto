@@ -570,6 +570,8 @@ export function toHtml(blocks: Loose[]): string {
   return out;
 }
 
+const tsvCell = (cell: string) => (/["\t\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
+
 /** Blocks as plain text, a line each: no marks on the words, a list's rows with a dot, their number or a box, set in as they are. */
 export function toPlain(blocks: Loose[]): string {
   /** The number the next numbered row gets, for each depth. */
@@ -582,8 +584,11 @@ export function toPlain(blocks: Loose[]): string {
         counts.length = depth + 1;
       } else counts.length = LISTS.includes(b.kind) ? Math.min(counts.length, depth) : 0;
       const mark = b.kind === "bullet" ? "\u2022 " : b.kind === "number" ? `${counts[depth]}. ` : b.kind === "todo" ? (b.checked ? "[x] " : "[ ] ") : "";
-      // A table's rows are lines of their cells with a tab between, as a sheet pastes them.
-      if (b.kind === "table") return rowsOf(b.text).map((row) => row.map((cell) => cell.replace(/\s+/g, " ")).join("\t")).join("\n");
+      // A lone empty cell needs quotes or Sheets drops the row at the end of the table.
+      if (b.kind === "table")
+        return rowsOf(b.text)
+          .map((row) => row.map(tsvCell).join("\t") || '""')
+          .join("\n");
       // A sandbox's files are their text, one after another, each under its path where there are several.
       if (b.kind === "sandbox") return filesOf(b.text).map((f, _, all) => (all.length > 1 ? `${f.path}\n${f.text}` : f.text)).join("\n\n");
       if (b.kind === "grid") return gridIn(b.text).flat().map((c) => `${c.name}\n${c.html}`).join("\n\n");
