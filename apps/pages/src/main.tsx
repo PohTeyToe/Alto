@@ -3136,7 +3136,7 @@ function TemplatePage({ template, onSettled }: { template: Template; onSettled: 
 /**
  * The page from the copy kept on this device (kept-copy.ts), while its file can't be reached: only to read. A line of its
  * own above the page says what it is and from when for as long as it shows, and the page is under it, with nothing of it
- * covered: on a narrow window the line is one line high, and its More shows the rest. `onAgain`: asks the file again.
+ * covered: on a narrow window the line says "Offline copy", and its More shows the rest. `onAgain`: asks the file again.
  */
 function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy<State>; onAgain: () => void; onSettled: () => void }) {
   const editor = useRef<Editor>(undefined);
@@ -3147,9 +3147,15 @@ function KeptPage({ file, copy, onAgain, onSettled }: { file: string; copy: Copy
   const again = { label: "Try again", run: onAgain };
   return (
     <div className="kept-view">
-      {/* Where its words may not fit one line, a button shows them all. */}
+      {/* A narrow window has two words of it, and a button that shows the rest. */}
       <div className="kept-line" data-whole={(narrow && whole) || undefined} data-narrow={narrow || undefined}>
-        <Notice title={`Offline: a copy kept on this device, from ${ago(copy.at)}. It can't be changed until Alto reaches the page.`} action={narrow ? [{ label: whole ? "Less" : "More", run: () => setWhole((w) => !w), expanded: whole }, again] : again} />
+        {narrow ? (
+          <Notice title="Offline copy" action={[{ label: whole ? "Less" : "More", run: () => setWhole((w) => !w), expanded: whole }, again]}>
+            {whole && `Kept on this device, from ${ago(copy.at)}. It can't be changed until Alto reaches the page.`}
+          </Notice>
+        ) : (
+          <Notice title={`Offline: a copy kept on this device, from ${ago(copy.at)}. It can't be changed until Alto reaches the page.`} action={again} />
+        )}
       </div>
       <div className="kept-under">
         <Sheet file={file} state={copy.value} canEdit={false} owned={false} people={[]} away={[]} onMembers={none} cursors={[]} onWhere={none} who={(id) => ({ id, me: false })} self={{ id: "", me: true }} send={async () => false} onNamed={async () => false} onComment={none} onResolve={none} onUncomment={none} onRecomment={none} onReact={none} say={none} onDuplicate={none} onDelete={none} onMake={none} onChange={async () => {}} onShare={none} editor={editor} />
