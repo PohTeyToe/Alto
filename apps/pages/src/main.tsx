@@ -78,7 +78,7 @@ import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type Li
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { ago } from "alto-ui/ago";
 import { useAppName } from "alto-ui/app-name";
-import { inTime } from "alto-ui/in-time";
+import { inTime, listFrame } from "alto-ui/in-time";
 import { ownKept } from "alto-ui/own-kept";
 import { AskAlto, PANEL as CHAT, useDocked } from "alto-ui/ask-alto";
 import { AskField, type Asked } from "alto-ui/ask-field";
@@ -494,7 +494,9 @@ export type Listed = About & { file: AppFile };
  */
 const LISTED = "pages:list";
 const lists = (() => {
-  let now: { pages?: Listed[]; names?: Listed[]; failed?: string } = {};
+  let now: { pages?: Listed[]; failed?: string } = {};
+  let replies: ReadonlyMap<string, Listed> | undefined;
+  let drawing: ReturnType<typeof listFrame> | undefined;
   let pending: Promise<Listed[]> | undefined;
   /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
   let asked = false;
@@ -507,17 +509,35 @@ const lists = (() => {
   const reload = () => {
     if (pending) return;
     asked = true;
-    const read = listPages((names) => {
-      if (pending !== read) return false;
-      // In the finished list's own order, by what their files say: the rows a person can press move as little as they must.
-      if (!now.pages && names.length) show({ names: asLast(names, undefined) });
-      return true;
+    const answers = new Map<string, Listed>();
+    const frame = listFrame(() => {
+      if (pending !== read) return;
+      replies = new Map(answers);
+      show(now);
     });
+    drawing = frame;
+    const read = listPages(
+      (files) => {
+        if (pending !== read) return false;
+        const pages = asLast(files, now.pages);
+        for (const p of pages) if (p.file.actor && !unasked.has(p)) answers.set(p.file.actor, p);
+        replies = new Map(answers);
+        show({ pages });
+        return true;
+      },
+      (page) => {
+        if (pending !== read) return;
+        answers.set(page.file.actor!, page);
+        frame.soon();
+      },
+    );
     pending = read;
     read.then(
       (asked) => {
         if (pending !== read) return;
         pending = undefined;
+        frame.stop();
+        drawing = replies = undefined;
         const pages = asLast(asked, now.pages);
         own.keep(LISTED, pages);
         show({ pages });
@@ -525,11 +545,14 @@ const lists = (() => {
       (e: unknown) => {
         if (pending !== read) return;
         pending = undefined;
+        frame.stop();
+        drawing = undefined;
         show({ ...now, failed: errorText(e) });
       },
     );
   };
   const changed = () => {
+    drawing?.stop();
     pending = undefined;
     reload();
   };
@@ -537,6 +560,8 @@ const lists = (() => {
     left() {
       pending = undefined;
       lost = asked;
+      drawing?.stop();
+      drawing = replies = undefined;
       show({});
     },
     known(before, had) {
@@ -549,10 +574,11 @@ const lists = (() => {
         const pages = asLast(read, whole(was) ? was : undefined);
         own.keep(LISTED, pages);
         if (now.pages === read) show({ pages });
+        else if (replies && now.pages) show({ pages: asLast(now.pages, pages) });
         return;
       }
       const kept = own.kept<unknown>(LISTED);
-      if (!now.pages && whole(kept)) show({ pages: kept });
+      if (whole(kept) && (!now.pages || replies)) show({ pages: now.pages ? asLast(now.pages, kept) : kept });
     },
   });
   try {
@@ -561,11 +587,11 @@ const lists = (() => {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
+  return { now: () => now, replies: () => replies, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload, changed };
 })();
 /** A list as it is kept: each page with its file. */
 const whole = (list: unknown): list is Listed[] => Array.isArray(list) && list.every((p) => typeof p?.file?.address === "string");
-/** The pages of a read that couldn't be asked, or didn't answer in time: known only by their files. */
+/** The pages of a read that haven't been asked yet, couldn't be, or didn't answer in time: known only by their files. */
 const unasked = new WeakSet<Listed>();
 /**
  * A read's pages in a list's order, the early names too: pinned first, then the one opened or changed last. One that couldn't be asked is as
@@ -573,33 +599,36 @@ const unasked = new WeakSet<Listed>();
  * by its file's name, and stays one that wasn't asked.
  */
 function asLast(read: Listed[], last: Listed[] | undefined): Listed[] {
+  const had = new Map(last?.map((l) => [l.file.actor, l]));
   const pages = read.map((p): Listed => {
-    const was = unasked.has(p) && last?.find((l) => l.file.actor === p.file.actor);
-    return was ? { ...was, file: p.file } : p;
+    const was = unasked.has(p) ? had.get(p.file.actor) : undefined;
+    return was && !unasked.has(was) ? { ...was, file: p.file } : p;
   });
   const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
   return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
 }
 /**
- * The person's pages, each asked what it is, in no order (asLast). `ready` hears their files' names first. The list waits
- * for each page and is read once at a time, so each has only so long (alto-ui/in-time).
+ * The person's pages, each asked what it is, in no order (asLast). `ready` hears their files' names first, and `settled`
+ * each page as it answers, or won't. The list waits for each page and is read once at a time, so each has only so long
+ * (alto-ui/in-time).
  */
-async function listPages(ready: (names: Listed[]) => boolean): Promise<Listed[]> {
+async function listPages(ready: (names: Listed[]) => boolean, settled: (page: Listed) => void): Promise<Listed[]> {
   const files = await alto.files.list();
   const names = files.map((file) => ({ file, title: file.name, icon: "", pinned: false, parent: "" }));
+  for (const named of names) if (named.file.actor) unasked.add(named);
   if (!ready(names)) return [];
   return Promise.all(
     names.map(async (named): Promise<Listed> => {
       const { file } = named;
       if (!file.actor) return named;
+      // One that can't be asked, or doesn't answer, is still listed (asLast).
+      let page = named;
       try {
         // Its own title, as its bar has it: one with none is Untitled there, whatever its file is called.
-        return { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
-      } catch {
-        // One that can't be asked, or doesn't answer, is still listed (asLast).
-        unasked.add(named);
-        return named;
-      }
+        page = { file, ...(await inTime(alto.liveWorkers.open(file.actor).then((worker) => worker.call<About>("about")))) };
+      } catch {}
+      settled(page);
+      return page;
     }),
   );
 }
@@ -767,12 +796,14 @@ function MoveParents({ all, page, move }: { all: ReturnType<typeof tree>; page: 
  * The person's pages, in the panel the app's own button opens, in the kit's sidebar rows: those pinned under their own
  * label, then all of them as a tree. A press opens one in its tab, and each has a menu of its own: pin it, add a page
  * under it, move it under another, delete it. `here`: the page this is. `onChange`: an edit to one of the pages. What
- * was listed last shows at once and is read again; with nothing kept yet, the file names come before the pages' own titles.
+ * was listed last shows at once and is read again. With nothing kept yet the file names come first, flat, and each row gets
+ * its own title, icon and menu as its page answers; pins, the tree and Move under wait for all of them.
  */
 function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; say: (text: string, problem?: boolean) => void }) {
-  const { pages, names, failed, reload } = usePages();
+  const { pages, failed, reload } = usePages();
+  const replies = useSyncExternalStore(lists.on, lists.replies);
   useEffect(reload, [reload]);
-  const all = useMemo(() => tree(pages ?? names ?? []), [pages, names]);
+  const all = useMemo(() => tree(pages ?? []), [pages]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -790,9 +821,15 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       <Item icon={FileAddIcon} onSelect={() => onMake({ parent: p.file.actor })}>
         Add subpage
       </Item>
-      <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
-        <MoveParents all={all} page={p} move={(parent) => change(p, { parent })} />
-      </Sub>
+      {!replies ? (
+        <Sub icon={ArrowMoveDownRightIcon} label="Move under" width={224}>
+          <MoveParents all={all} page={p} move={(parent) => change(p, { parent })} />
+        </Sub>
+      ) : (
+        <Item icon={ArrowMoveDownRightIcon} disabled>
+          Move under
+        </Item>
+      )}
       <Line />
       {/* Alto asks the person first, saying what Delete does to that file. */}
       <Item icon={Delete02Icon} danger onSelect={() => void alto.files.delete(p.file.address, { from: p.file.name }).then(lists.changed, problem)}>
@@ -800,23 +837,27 @@ function PageList({ here, onMake, onChange, say }: { here: string; onMake: (edit
       </Item>
     </Menu>
   );
-  const row = (p: Listed, depth: number) => (
-    <div key={p.file.address} style={{ paddingLeft: depth * 16 }}>
-      <SidebarItem
-        icon={p.icon ? undefined : File01Icon}
-        media={p.icon ? <PageMark icon={p.icon} /> : undefined}
-        selected={p.file.actor === here}
-        end={pages && p.file.actor ? menu(p) : undefined}
-        onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
-      >
-        {p.title || "Untitled"}
-      </SidebarItem>
-    </div>
-  );
+  const row = (listed: Listed, depth: number) => {
+    const reply = listed.file.actor && replies?.get(listed.file.actor);
+    const p = reply && !unasked.has(reply) ? reply : listed;
+    return (
+      <div key={p.file.address} style={{ paddingLeft: depth * 16 }}>
+        <SidebarItem
+          icon={p.icon ? undefined : File01Icon}
+          media={p.icon ? <PageMark icon={p.icon} /> : undefined}
+          selected={p.file.actor === here}
+          end={p.file.actor && (!replies || reply) ? menu(p) : undefined}
+          onClick={() => void (p.file.actor !== here && alto.files.open(p.file.address).catch(problem))}
+        >
+          {p.title || "Untitled"}
+        </SidebarItem>
+      </div>
+    );
+  };
   const pinned = all.filter((p) => p.pinned);
   return (
     <SkeletonReveal
-      loading={!pages && !names}
+      loading={!pages}
       skeleton={
         <div className="page-rows">
           {[52, 38, 64, 44].map((width) => (

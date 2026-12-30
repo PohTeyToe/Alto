@@ -13,3 +13,21 @@ export function inTime<T>(answer: Promise<T>): Promise<T> {
   const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("It didn't answer in time.")), ANSWER_MS)));
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
+
+/** Publishes a list's replies together at the next paint, or on a timer while the page has no frames. */
+export function listFrame(draw: () => void) {
+  let frame: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = undefined;
+  };
+  const run = () => (stop(), draw());
+  const soon = () => {
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(run);
+    timer = setTimeout(run, 100);
+  };
+  return { soon, stop };
+}
