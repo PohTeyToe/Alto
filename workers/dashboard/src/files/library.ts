@@ -18,7 +18,7 @@ import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "../apps/fork/fork";
 import { worksOutside } from "../../../../packages/protocol/src/works-outside";
 import { appFileText, builtListing, builtFiles, type BuiltFile } from "../apps/bundles/contents";
-import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../apps/bundles/dependency-list";
+import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "../../../../packages/app-bundle/src/swbn/dependency-list";
 import { callByDid, fileCopy } from "../runtime/live-workers/calls";
 import { accountNow, loadAccount } from "../account/session";
 import { CloudError } from "../platform/cloud/request";
