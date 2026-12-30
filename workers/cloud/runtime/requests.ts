@@ -23,6 +23,16 @@ export function agentRefused(): Response {
  */
 export const jsonBody = (request: Request): Promise<unknown> => readJson(request, LIMITS.requestBytes);
 
+/** An IANA time zone, or undefined. */
+export function zone(tz: unknown): string | undefined {
+  if (typeof tz !== "string" || tz.length > 64) return undefined;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A request's body as bytes for app code, capped at LIMITS.requestBytes (undefined above it, once the rest is read:
  * readRequestCapped; null without a body). Never forward the stream itself: a Worker can't read its request once it has
